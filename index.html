@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureShare - File Sharing Platform</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://unpkg.com/amazon-cognito-identity-js@6.0.1/dist/amazon-cognito-identity.min.js"></script>
+    <script src="https://sdk.amazonaws.com/js/aws-sdk-2.1001.0.min.js"></script>
+    <script src="script.js"></script>
+</head>
+<body>
+    <!-- Login/Register Page -->
+    <div id="authPage" class="auth-container">
+        <div class="auth-form">
+            <h2 id="authTitle">Login</h2>
+            <div id="authForm">
+                <div class="form-group" id="usernameGroup" style="display: none;">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" placeholder="Enter a username">
+                </div>
+                <div class="form-group" id="nameGroup" style="display: none;">
+                    <label for="name">Full Name</label>
+                    <input type="text" id="name" placeholder="Enter your full name">
+                </div>
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" required>
+                    <small id="passwordHint" style="display:none;color:#888;">Password must be at least 8 characters, include uppercase, lowercase, number, and special character.</small>
+                </div>
+                <button type="button" id="authButton" onclick="handleAuthButtonClick()">Login</button>
+                <p id="authToggle">
+                    Don't have an account? <a href="#" onclick="toggleAuth()">Register</a>
+                </p>
+                <a href="#" onclick="showForgotPassword()" class="forgot-link">Forgot Password?</a>
+            </div>
+            <div id="authMessage" class="message"></div>
+        </div>
+    </div>
+
+    <div id="confirmPage" class="auth-container" style="display: none;">
+        <div class="auth-form">
+            <h2>Confirm Account</h2>
+            <form id="confirmForm">
+                <div class="form-group">
+                    <label for="confirmUsername">Username</label>
+                    <input type="text" id="confirmUsername" placeholder="Enter your username" required>
+                </div>
+                <div class="form-group">
+                    <label for="confirmCode">Verification Code</label>
+                    <input type="text" id="confirmCode" placeholder="Enter the code from your email" required>
+                </div>
+                <button type="submit" id="confirmButton">Confirm</button>
+                <button type="button" id="resendButton">Resend Code</button>
+            </form>
+            <div id="confirmMessage" class="message"></div>
+        </div>
+    </div>
+
+    <!-- Main Application -->
+    <div id="app" style="display: none;">
+        <!-- Navigation -->
+        <nav class="navbar">
+            <div class="nav-brand">
+                <i class="fas fa-cloud-upload-alt"></i>
+                <span>SecureShare</span>
+            </div>
+            <ul class="nav-links">
+                <li><a href="#" onclick="showDashboard()"><i class="fas fa-home"></i> Dashboard</a></li>
+                <li><a href="#" onclick="showUpload()"><i class="fas fa-upload"></i> Upload</a></li>
+                <li><a href="#" onclick="showMyFiles()"><i class="fas fa-folder"></i> My Files</a></li>
+                <li><a href="#" onclick="showShared()"><i class="fas fa-share-alt"></i> Shared</a></li>
+                <li><a href="#" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
+            </ul>
+        </nav>
+
+        <!-- Notifications -->
+        <div id="notifications" class="notifications"></div>
+
+        <!-- Dashboard -->
+        <div id="dashboard" class="page">
+            <h1>Welcome, <span id="userName"></span>!</h1>
+            <div class="quick-actions">
+                <button onclick="showUpload()" class="action-btn">
+                    <i class="fas fa-upload"></i>
+                    <span>Upload File</span>
+                </button>
+                <button onclick="showMyFiles()" class="action-btn">
+                    <i class="fas fa-folder"></i>
+                    <span>My Files</span>
+                </button>
+                <button onclick="showShared()" class="action-btn">
+                    <i class="fas fa-share-alt"></i>
+                    <span>Shared With Me</span>
+                </button>
+                <button onclick="logout()" class="action-btn">
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span>Logout</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Upload Page -->
+        <div id="uploadPage" class="page" style="display: none;">
+            <h1>Upload File</h1>
+            <div class="upload-container">
+                <div class="upload-area" id="uploadArea">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                    <p>Drag & drop files here or <button class="browse-btn" onclick="browseFiles()">browse</button></p>
+                    <input type="file" id="fileInput" style="display: none;" multiple>
+                </div>
+                <div class="upload-options">
+                    <label>
+                        <input type="radio" name="privacy" value="private" checked> Private
+                    </label>
+                    <label>
+                        <input type="radio" name="privacy" value="shared"> Share with specific users
+                    </label>
+                    <div id="shareEmails" style="display: none;">
+                        <input type="email" placeholder="Enter email addresses (comma separated)" id="shareWith">
+                    </div>
+                </div>
+                <button onclick="uploadFiles()" class="upload-btn">Upload Files</button>
+                <div id="uploadProgress" class="progress-container" style="display: none;">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill"></div>
+                    </div>
+                    <span id="progressText">0%</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- My Files Page -->
+        <div id="myFilesPage" class="page" style="display: none;">
+            <h1>My Files</h1>
+            <div class="files-controls">
+                <input type="text" placeholder="Search files..." id="searchFiles" onkeyup="filterFiles('my')">
+                <select onchange="sortFiles('my', this.value)">
+                    <option value="name">Sort by Name</option>
+                    <option value="date">Sort by Date</option>
+                    <option value="size">Sort by Size</option>
+                </select>
+            </div>
+            <table class="files-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Upload Date</th>
+                        <th>Size</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="myFilesList"></tbody>
+            </table>
+        </div>
+
+        <!-- Shared With Me Page -->
+        <div id="sharedPage" class="page" style="display: none;">
+            <h1>Shared With Me</h1>
+            <div class="files-controls">
+                <input type="text" placeholder="Search shared files..." id="searchShared" onkeyup="filterFiles('shared')">
+                <select onchange="sortFiles('shared', this.value)">
+                    <option value="name">Sort by Name</option>
+                    <option value="date">Sort by Date</option>
+                    <option value="size">Sort by Size</option>
+                </select>
+            </div>
+            <table class="files-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Shared By</th>
+                        <th>Share Date</th>
+                        <th>Size</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="sharedFilesList"></tbody>
+            </table>
+        </div>
+
+        <!-- Share Modal -->
+        <div id="shareModal" class="modal" style="display: none;">
+            <div class="modal-content">
+                <span class="close" onclick="closeShareModal()">&times;</span>
+                <h2>Share File</h2>
+                <p id="shareFileName"></p>
+                <div class="form-group">
+                    <label>Share with (email addresses):</label>
+                    <input type="email" id="shareEmail" placeholder="Enter email address" required>
+                </div>
+                <div class="form-group">
+                    <label>Permissions:</label>
+                    <select id="sharePermission">
+                        <option value="view">View Only</option>
+                        <option value="download">View & Download</option>
+                    </select>
+                </div>
+                <button onclick="shareFile()" class="share-btn">Share File</button>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
